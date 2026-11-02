@@ -120,22 +120,6 @@ function Section({ icon, title, color }: { icon?: React.ReactNode; title: string
   );
 }
 
-function Insight({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mt-3 p-3.5 rounded-xl bg-[var(--bg-subtle)] text-[13px] leading-[1.75] text-[#3a3a3a]">
-      {children}
-    </div>
-  );
-}
-
-function Advice({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mt-2 p-3.5 rounded-xl text-[13px] leading-[1.75] text-[#3a3a3a]" style={{ background: 'rgba(201,169,110,0.08)', border: '1px solid rgba(201,169,110,0.2)' }}>
-      {children}
-    </div>
-  );
-}
-
 // ===== AI 洞察渲染：把 **标题** 分段，标题高亮、正文正常 =====
 function AIInsightBlock({ content, generatedAtLabel }: { content: string; generatedAtLabel?: string }) {
   // 按 **标题** 切段
@@ -192,21 +176,6 @@ function sum(arr: number[]): number {
 
 function fmtInt(v: number): string {
   return v.toLocaleString();
-}
-
-function runInsight(cloud: ReturnType<typeof useGarminHealth>, range: 'week' | 'month'): string {
-  if (!cloud) return '';
-  const b = cloud.activity[range]?.bytype || {};
-  const run = b.running || {};
-  const hiit = b.high_intensity_interval_training || b.indoor_cardio || {};
-  const strength = b.strength_training || b.strength || {};
-  const runN = run.n || 0;
-  const hiitN = hiit.n || 0;
-  const strengthN = strength.n || 0;
-  const parts: string[] = [];
-  parts.push(`跑步 ${runN} 次、HIIT ${hiitN} 次、力量 ${strengthN} 次`);
-  if (runN + hiitN < 3) parts.push('高强度偏少');
-  return parts.join('，') + '。';
 }
 
 // ===== 主组件 =====
@@ -308,11 +277,6 @@ export default function HealthPage() {
         <GlanceCard label="数据更新" value={dateLabel} small="" sub="每日自动" />
       </div>
 
-      <div className="bg-[var(--bg-card)] rounded-2xl p-4 shadow-[var(--shadow)]">
-        <Insight><span className="font-semibold" style={{ color: 'var(--accent-dark)' }}>洞察</span>：昨晚睡 {today.sleepH ?? '-'} 小时、评分 {today.sleepScore ?? '-'}；今天心率 {today.restingHR ?? '-'}、压力 {today.stress ?? '-'}。{today.sleepScore != null && today.sleepScore < 80 ? '睡眠偏低，今天适合放缓。' : '整体状态平稳。'}</Insight>
-        <Advice><div className="font-semibold mb-0.5" style={{ color: 'var(--accent-dark)' }}>建议</div>{today.sleepScore != null && today.sleepScore < 80 ? '今晚早点睡。今天别上高强度，散步、拉伸就好。' : '保持节奏，适度活动即可。'}</Advice>
-      </div>
-
       {/* ===== 本周 ===== */}
       <Section icon={<Footprints size={14} />} title="本周 · 近7天" />
       <div className="grid grid-cols-4 gap-2.5">
@@ -334,8 +298,6 @@ export default function HealthPage() {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <Insight><span className="font-semibold" style={{ color: 'var(--accent-dark)' }}>洞察</span>：这周 {cloud?.activity.week.total ?? 25} 次活动，{runInsight(cloud, 'week')}步数从周初到周末的走势见上图。</Insight>
-        <Advice><div className="font-semibold mb-0.5" style={{ color: 'var(--accent-dark)' }}>建议</div>量够，注意强度结构：跑步/HIIT 加到 2-3 次/周，力量保持。</Advice>
       </div>
 
       {/* ===== 本月 ===== */}
@@ -345,10 +307,6 @@ export default function HealthPage() {
         <GlanceCard label="平均心率" value={String(avgOf(cloud, 30, 'restingHR'))} sub="稳定" />
         <GlanceCard label="平均压力" value={String(avgOf(cloud, 30, 'stress'))} sub="偏低·好" />
         <GlanceCard label="平均步数" value={fmtInt(avgOf(cloud, 30, 'steps'))} sub="稳定" />
-      </div>
-      <div className="bg-[var(--bg-card)] rounded-2xl p-4 shadow-[var(--shadow)]">
-        <Insight><span className="font-semibold" style={{ color: 'var(--accent-dark)' }}>洞察</span>：本月训练量 {cloud?.activity.month.total ?? 94} 次。{runInsight(cloud, 'month')}身体年龄 {fitnessAge}（实际 {cloud?.chronoAge ?? 44}）{cloud?.vo2max == null ? '，VO₂max 还未测出' : '，VO₂max 已测出' }。</Insight>
-        <Advice><div className="font-semibold mb-0.5" style={{ color: 'var(--accent-dark)' }}>建议</div>{cloud?.vo2max == null ? '补一次「合格」户外跑：戴紧、户外、15分钟以上、心率130-145，测出 VO₂max。' : '保持训练结构，继续稳步提升。'}</Advice>
       </div>
 
       {/* ===== 运动 · 训练 ===== */}
@@ -395,8 +353,6 @@ export default function HealthPage() {
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <Insight><span className="font-semibold" style={{ color: 'var(--accent-dark)' }}>洞察</span>：8 月初配速 10.1 分/公里，最近（10/24）已到 <b>7.9 分/公里</b>，进步明显。10/24 那次 5 公里、心率 147，是你最近状态最好的一跑。</Insight>
-        <Advice><div className="font-semibold mb-0.5" style={{ color: 'var(--accent-dark)' }}>建议</div>配速已稳进 8 分内，试着每周加一次「更长」的跑（5→6公里）或「更快」的短跑，刺激心肺继续提升。</Advice>
       </div>
 
       {/* 心率区间 */}
@@ -414,7 +370,6 @@ export default function HealthPage() {
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <Insight><span className="font-semibold" style={{ color: 'var(--accent-dark)' }}>洞察</span>：大部分时间在<b>中低强度（120以下）</b>，日常健康很好；但真正到「高强度」的时间偏少——跟「剧烈运动不够」是同一件事。</Insight>
       </div>
 
       {/* ===== 周期 ===== */}
@@ -430,8 +385,6 @@ export default function HealthPage() {
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <Insight><span className="font-semibold" style={{ color: 'var(--accent-dark)' }}>洞察</span>：现在<b>{cycle.phase || '—'}第 {cycle.cycleDay ?? '-'} 天</b>{cycle.nextPeriod ? `，预计下次经期 ${cycle.nextPeriod.slice(5).replace('-', '/')}` : ''}。经期前静息心率偏高、睡眠变差，经期一到心率回落、睡眠变好。</Insight>
-        <Advice><div className="font-semibold mb-0.5" style={{ color: 'var(--accent-dark)' }}>建议</div>{cycle.phase === '黄体期' ? '黄体期后半段以中等强度为主；下次经期前后头两天休息，别内疚。' : cycle.phase === '经期' ? '经期头两天以休息、散步、拉伸为主，别硬练。' : cycle.phase === '卵泡期' || cycle.phase === '排卵期' ? '精力上升期，适合上强度：力量、HIIT、跑步。' : '按身体感觉安排，中等强度为主。'}</Advice>
       </div>
 
       {/* ===== 你的记录 ===== */}
@@ -450,8 +403,6 @@ export default function HealthPage() {
             }}>{s.name} ×{s.count}</span>
           ))}
         </div>
-        <Insight><span className="font-semibold" style={{ color: 'var(--accent-dark)' }}>看到你写的</span>：备注里记过「心跳快了」「心跳加快」「仍然觉得水肿」——跟「经期前心率升高」完全对上，你自己早就敏锐感觉到了。</Insight>
-        <Advice><div className="font-semibold mb-0.5" style={{ color: 'var(--accent-dark)' }}>建议</div>① 背痛集中在经期前后，那几天提前做腰背放松/热敷；② 黄体期体重增加是水肿不是胖，别焦虑，经期后会回落。</Advice>
       </div>
 
       {/* ===== 目标追踪 ===== */}
