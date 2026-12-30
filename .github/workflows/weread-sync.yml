@@ -6,9 +6,14 @@ on:
     - cron: '0 23 * * *'
   workflow_dispatch:
     # 支持手动触发
+  pull_request:
+    paths:
+      - 'scripts/weread_sync.py'
+      - 'scripts/test_weread_sync.py'
+      - '.github/workflows/weread-sync.yml'
 
 jobs:
-  sync:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -23,9 +28,42 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Sync WeRead bookshelf
+      - name: Validate WeRead sync
+        run: |
+          python -m py_compile scripts/weread_sync.py scripts/test_weread_sync.py
+          python scripts/test_weread_sync.py
+          python scripts/weread_sync.py --dry-run
+
+  sync:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check WEREAD_API_KEY
+        env:
+          WEREAD_API_KEY: ${{ secrets.WEREAD_API_KEY }}
+        run: |
+          if [ -z "$WEREAD_API_KEY" ]; then
+            echo "缺少仓库 secret WEREAD_API_KEY。请到 https://weread.qq.com/r/weread-skills 获取 API Key（格式 wrk-xxxx），并在 Settings → Secrets and variables → Actions 中新增 WEREAD_API_KEY。"
+            exit 1
+          fi
+
+      - name: Sync WeRead personal data
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_KEY }}
-          WEREAD_COOKIE: ${{ secrets.WEREAD_COOKIE }}
+          WEREAD_API_KEY: ${{ secrets.WEREAD_API_KEY }}
         run: python scripts/weread_sync.py

@@ -1,0 +1,32 @@
+name: WeRead Sync Validate
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/weread_sync.py'
+      - 'scripts/test_weread_sync.py'
+      - '.github/workflows/weread-sync.yml'
+      - '.github/workflows/weread-sync-validate.yml'
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Validate WeRead sync
+        run: |
+          python -m py_compile scripts/weread_sync.py scripts/test_weread_sync.py
+          python scripts/test_weread_sync.py
+          python scripts/weread_sync.py --dry-run
