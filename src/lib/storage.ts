@@ -452,6 +452,7 @@ export async function migrateFromLocalStorage(): Promise<number> {
     'life-os-journal-me',
     'life-os-journal-chenchen',
     'doris_library',
+    'doris_weread_snapshot',
     'doris_travel_plans',
     'doris_travel_journals',
     'life-os-gemini-key',

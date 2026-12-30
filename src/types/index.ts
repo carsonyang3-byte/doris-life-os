@@ -100,6 +100,81 @@ export interface LibraryItem {
   category?: string;
   /** 阅读完成日期，从微信读书同步 */
   finishedDate?: string;
+  /** 阅读进度百分比 0-100，从微信读书同步 */
+  wereadProgress?: number;
+}
+
+/** GitHub Actions 写入的微信读书完整快照，供后续阅读页使用 */
+export interface WereadSnapshot {
+  schemaVersion: number;
+  syncedAt: string;
+  source: string;
+  skillVersion: string;
+  profile: {
+    userVid?: number;
+    name?: string;
+    avatar?: string;
+    signature?: string;
+  };
+  shelf: {
+    counts: {
+      ebooks: number;
+      albums: number;
+      mp: number;
+      archives: number;
+      totalVisible: number;
+    };
+    books: WereadSnapshotBook[];
+    albums: WereadSnapshotAlbum[];
+    mp: unknown;
+    archives: Array<{ name?: string; bookIds?: string[]; albumIds?: string[] }>;
+  };
+  notebooks: {
+    totalBookCount?: number;
+    totalNoteCount?: number;
+    books: Array<Record<string, unknown>>;
+  };
+  stats: {
+    current: Record<string, unknown>;
+    monthlyHistory: unknown[];
+    annuallyHistory: unknown[];
+  };
+  friendsReading: unknown[];
+  recommendations: unknown[];
+  unavailable?: string[];
+}
+
+export interface WereadSnapshotBook {
+  bookId: string;
+  title?: string;
+  author?: string;
+  cover?: string;
+  category?: string;
+  intro?: string;
+  publisher?: string;
+  isbn?: string;
+  wordCount?: number;
+  newRating?: number;
+  progress?: {
+    progress?: number;
+    readingTime?: number;
+    finishDate?: string | null;
+    finished?: boolean;
+  } | null;
+  highlights?: Array<Record<string, unknown>>;
+  reviews?: Array<Record<string, unknown>>;
+  chapters?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
+export interface WereadSnapshotAlbum {
+  albumId: string;
+  name?: string;
+  authorName?: string;
+  cover?: string;
+  listenTime?: number;
+  trackProgress?: number;
+  [key: string]: unknown;
 }
 
 export interface JournalEntry {
