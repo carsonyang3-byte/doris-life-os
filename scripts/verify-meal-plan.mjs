@@ -211,7 +211,9 @@ console.log('\n[5] 老规矩回归（2000 次整周重排，perDay=2）');
     const mainCnt = {};
     days.forEach((d) => d.recipeIds.forEach((id) => {
       const m = RECIPES.find((r) => r.id === id)?.mainIngredient;
-      if (m) mainCnt[m] = (mainCnt[m] || 0) + 1;
+      if (!m || m === 'other' || m === 'leafy' || m === 'mushroom') return;
+      const group = m === 'fish' || m === 'shellfish' ? 'seafood' : m;
+      mainCnt[group] = (mainCnt[group] || 0) + 1;
     }));
     if (Object.values(mainCnt).some((c) => c > CAP)) overCap++;
   }
