@@ -16,6 +16,7 @@ import {
 } from '../hooks/useKitchen';
 import { toDateStr, getWeekStart } from '../lib/mealPlan';
 import { computeStats, planDateRange } from '../lib/kitchenStats';
+import { joinIngredients, splitIngredients } from '../lib/ingredientText';
 
 const SERIF = "'Cormorant Garamond', 'Noto Serif SC', Georgia, serif";
 
@@ -116,6 +117,7 @@ function RecipeLibrary({ K }: { K: Kitchen }) {
   const [addMsg, setAddMsg] = useState('');
   const [addLoading, setAddLoading] = useState(false);
   const [previewList, setPreviewList] = useState<Omit<Recipe, 'id' | 'createdAt'>[]>([]);
+  const [previewIngredientText, setPreviewIngredientText] = useState<string[]>([]);
   const [showPreview, setShowPreview] = useState(false);
   /** 批量删除：勾中的菜谱 id */
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -216,9 +218,16 @@ function RecipeLibrary({ K }: { K: Kitchen }) {
         setAddMsg('这些链接都已经在库里了');
       } else {
         setPreviewList(previews);
+        setPreviewIngredientText(previews.map((item) => joinIngredients(item.ingredients)));
         setShowPreview(true);
         setDraft('');
         setShowAdd(false);
+        const missing = previews.filter((item) => item.ingredients.length === 0).length;
+        if (missing > 0) {
+          setAddMsg(missing === previews.length
+            ? '链接已加上，但没有自动读到食材，请在确认页手填。'
+            : `有 ${missing} 条没有自动读到食材，请在确认页手填。`);
+        }
       }
     } catch (e) {
       setAddMsg('读取失败，请重试');
@@ -229,7 +238,11 @@ function RecipeLibrary({ K }: { K: Kitchen }) {
   };
 
   const handleSavePreviews = () => {
-    const n = K.addRecipePreviews(previewList);
+    const ready = previewList.map((item, index) => ({
+      ...item,
+      ingredients: splitIngredients(previewIngredientText[index] || ''),
+    }));
+    const n = K.addRecipePreviews(ready);
     setAddMsg(`已添加 ${n} 条菜谱`);
     setShowPreview(false);
     setPreviewList([]);
@@ -419,7 +432,7 @@ function RecipeLibrary({ K }: { K: Kitchen }) {
         {showAdd && (
           <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--border)' }}>
             <p className="text-[11px] mb-2" style={{ color: 'var(--text-muted)' }}>
-              每行一条，可直接粘链接；也可以写成「菜名 链接」。YouTube 会先读标题，下一步让你确认。
+              每行一条，可直接粘链接。会尽量读出菜名和食材，下一步让你确认。读不到时可以手填。
             </p>
             <textarea
               value={draft}
@@ -479,7 +492,7 @@ function RecipeLibrary({ K }: { K: Kitchen }) {
             </div>
             <p className="text-[11px] mb-3" style={{ color: 'var(--text-muted)' }}>
               {previewList.some((p) => p.url)
-                ? 'YouTube 标题已经自动清洗过，菜名不对的你可以直接改；食材、菜系、主料建议也顺手补上，这样排菜和采购清单才准。'
+                ? '菜名和食材已经尽量从链接里读出来了。不对的地方可以直接改，确认后再保存。'
                 : '截图识别结果不一定准，菜名、食材、菜系、主料请核对后再保存。'}
             </p>
             <div className="flex flex-col gap-3">
@@ -518,15 +531,18 @@ function RecipeLibrary({ K }: { K: Kitchen }) {
                     className="w-full px-2.5 py-1.5 rounded-lg text-[12px] border outline-none"
                     style={{ background: 'var(--bg-card)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
                   />
-                  <input
-                    value={p.ingredients.join('、')}
+                  <textarea
+                    value={previewIngredientText[i] ?? joinIngredients(p.ingredients)}
                     onChange={(e) =>
-                      updatePreview(i, {
-                        ingredients: e.target.value.split(/[、,，\s]+/).map((s) => s.trim()).filter(Boolean),
+                      setPreviewIngredientText((prev) => {
+                        const next = [...prev];
+                        next[i] = e.target.value;
+                        return next;
                       })
                     }
-                    placeholder="食材，用、分隔"
-                    className="w-full px-2.5 py-1.5 rounded-lg text-[12px] border outline-none"
+                    rows={2}
+                    placeholder="食材，保存时按逗号、顿号、空格或换行拆开"
+                    className="w-full px-2.5 py-1.5 rounded-lg text-[12px] border outline-none resize-y"
                     style={{ background: 'var(--bg-card)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
                   />
                   <div className="flex gap-2">
@@ -726,11 +742,9 @@ function RecipeCard({
   const [addToDayMsg, setAddToDayMsg] = useState('');
 
   const saveIngredients = () => {
-    const list = ingredientDraft
-      .split(/[、,，\s]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const list = splitIngredients(ingredientDraft);
     K.updateRecipe(recipe.id, { ingredients: list });
+    setIngredientDraft(joinIngredients(list));
   };
 
   /** 补视频链接（或改掉原来那条）：平台自动识别；清空就回到「还没有视频」的状态 */
@@ -856,12 +870,13 @@ function RecipeCard({
             }}
           />
           <label className="text-[10px]" style={{ color: 'var(--text-muted)' }}>食材（用、分隔）</label>
-          <input
+          <textarea
             value={ingredientDraft}
             onChange={(e) => setIngredientDraft(e.target.value)}
             onBlur={saveIngredients}
-            placeholder="五花肉、冰糖、生抽"
-            className="w-full px-2.5 py-1.5 rounded-lg text-[12px] border outline-none"
+            rows={2}
+            placeholder="五花肉、冰糖、生抽，也可以用逗号、空格或换行"
+            className="w-full px-2.5 py-1.5 rounded-lg text-[12px] border outline-none resize-y"
             style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
           />
           <label className="text-[10px]" style={{ color: 'var(--text-muted)' }}>菜系</label>
@@ -1094,10 +1109,7 @@ function WeekPlan({ K }: { K: Kitchen }) {
   const submitManualDish = (date: string) => {
     const t = manualTitle.trim();
     if (!t) return;
-    const ingredients = manualIngredients
-      .split(/[、,，\s]+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    const ingredients = splitIngredients(manualIngredients);
 
     const res = K.addManualDish(date, {
       title: t,
@@ -1186,7 +1198,7 @@ function WeekPlan({ K }: { K: Kitchen }) {
             </button>
           </div>
           <span className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-            可以反复点，每次都会换一批；你手加的菜不会被换掉
+            可以反复点。同一顿不重复主料，红肉一周最多两次，近两周吃过的菜会尽量避开。你手加的菜不会被换掉
           </span>
         </div>
       </div>
@@ -1527,17 +1539,12 @@ function WeekPlan({ K }: { K: Kitchen }) {
                   加进这天
                 </button>
               </div>
-              <input
+              <textarea
                 value={manualIngredients}
                 onChange={(e) => setManualIngredients(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    submitManualDish(pickerDay.date);
-                  }
-                }}
-                placeholder="食材（可不填，用、分隔，例如 番茄、鸡蛋）"
-                className="w-full px-2.5 py-1.5 rounded-lg text-[12px] border outline-none"
+                rows={2}
+                placeholder="食材可不填。逗号、空格、顿号或换行都可以，保存时再拆开"
+                className="w-full px-2.5 py-1.5 rounded-lg text-[12px] border outline-none resize-y"
                 style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text-primary)' }}
               />
               {pickerMsg && (

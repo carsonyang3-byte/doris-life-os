@@ -7,8 +7,11 @@ import { getItem, setItem } from '../lib/storage';
 import { LEGACY_RECIPES } from '../data/legacyRecipes';
 import {
   toDateStr, getWeekStart, buildEmptyWeek, computeWeekPlan, isVegDish,
+  withInferredProtein,
   type PlanResult,
 } from '../lib/mealPlan';
+import { extractRecipeFromUrl } from '../lib/recipeExtract';
+import { inferMainIngredient, tierOf } from '../lib/dishProtein';
 
 const RECIPES_KEY = 'doris_recipes';
 const PLANS_KEY = 'doris_meal_plans';
@@ -227,25 +230,31 @@ export function useKitchen() {
     const existing = new Set(recipes.map((r) => r.url));
     const newLinks = links.filter((l) => l.url && !existing.has(l.url));
 
-    const titles = await Promise.all(
+    const extracted = await Promise.all(
       newLinks.map(async (l) => {
-        if (l.title.trim()) return l.title.trim();
-        if (detectPlatform(l.url) === 'youtube') {
+        const fromPage = await extractRecipeFromUrl(l.url);
+        let title = l.title.trim() || fromPage.title;
+        if (!title && detectPlatform(l.url) === 'youtube') {
           const fetched = await fetchYouTubeTitle(l.url);
-          return cleanVideoTitle(fetched) || l.title.trim() || '未命名';
+          title = cleanVideoTitle(fetched);
         }
-        return l.title.trim() || '未命名';
+        return { link: l, title: title || '未命名', extracted: fromPage };
       })
     );
 
-    return newLinks.map((l, i) => ({
-      title: titles[i],
-      url: l.url,
-      platform: detectPlatform(l.url),
-      ingredients: [],
-      status: 'want' as const,
-      source: 'video' as const,
-    }));
+    return extracted.map(({ link, title, extracted: fromPage }) => {
+      const mainIngredient = inferMainIngredient({ title, ingredients: fromPage.ingredients });
+      return {
+        title,
+        url: link.url,
+        platform: detectPlatform(link.url),
+        ingredients: fromPage.ingredients,
+        status: 'want' as const,
+        source: 'video' as const,
+        mainIngredient,
+        proteinTier: tierOf({ title, ingredients: fromPage.ingredients, mainIngredient }),
+      };
+    });
   };
 
   /** 批量保存预览后的菜谱（点「确认保存」时才调用） */
@@ -575,15 +584,17 @@ export function useKitchen() {
 
   /** 排菜入口 —— 算法本体在 computeWeekPlan（抽出去是为了能拿真实数据直接跑验证） */
   const planWeek = (perDay = 2, onlyDate?: string): PlanResult => {
-    const pool = recipes.filter((r) => r.status !== 'never');
+    const pool = recipes.filter((r) => r.status !== 'never').map(withInferredProtein);
     if (pool.length === 0) return { ok: false, kept: 0, added: 0 };
     const weekStart = new Date(`${currentWeek}T00:00:00`);
+    const historyPlans = Object.values(plans).filter((item) => item.weekStart < currentWeek);
     const { days, kept, added } = computeWeekPlan({
       pool,
       planDays: plan.days,
       perDay,
       onlyDate,
       weekStart,
+      historyPlans,
     });
     updateCurrentPlan(() => ({ weekStart: toDateStr(weekStart), days }));
     return { ok: true, kept, added };
