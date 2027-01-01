@@ -408,7 +408,7 @@ export default function HealthPage() {
       {/* ===== 目标追踪 ===== */}
       <Section title="目标追踪" />
       <div className="bg-[var(--bg-card)] rounded-2xl p-4 shadow-[var(--shadow)]">
-        <div className="text-[13px] font-medium text-[var(--text-primary)] mb-0.5">2026 年 · 你和目标的距离</div>
+        <div className="text-[13px] font-medium text-[var(--text-primary)] mb-0.5">{new Date().getFullYear()} 年 · 你和目标的距离</div>
         <div className="text-[11px] text-[var(--text-muted)] mb-3">建议目标（按你的数据水平），可随时改</div>
         {(cloud?.goals?.length ? cloud.goals : [
           { name: '每日步数 ≥ 10,000', pct: 62, note: '近30天平均 9,920' },

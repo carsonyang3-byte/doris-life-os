@@ -34,17 +34,21 @@ export function useTravel() {
   useEffect(() => {
     let cancelled = false;
     async function hydrate() {
-      let next = plans;
+      let nextPlans = plans;
+      let nextJournals = journals;
       if (supabase) {
         try {
-          const { data, error } = await supabase
-            .from('app_data')
-            .select('value')
-            .eq('key', PLANS_KEY)
-            .maybeSingle();
-          if (!error && data?.value) {
-            const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
-            if (Array.isArray(parsed)) next = parsed;
+          const [{ data: planData, error: planError }, { data: journalData, error: journalError }] = await Promise.all([
+            supabase.from('app_data').select('value').eq('key', PLANS_KEY).maybeSingle(),
+            supabase.from('app_data').select('value').eq('key', JOURNALS_KEY).maybeSingle(),
+          ]);
+          if (!planError && planData?.value) {
+            const parsed = typeof planData.value === 'string' ? JSON.parse(planData.value) : planData.value;
+            if (Array.isArray(parsed) && parsed.length > 0) nextPlans = parsed;
+          }
+          if (!journalError && journalData?.value) {
+            const parsed = typeof journalData.value === 'string' ? JSON.parse(journalData.value) : journalData.value;
+            if (Array.isArray(parsed) && parsed.length > 0) nextJournals = parsed;
           }
         } catch (e) {
           console.warn('读取云端旅行失败', e);
@@ -52,7 +56,8 @@ export function useTravel() {
       }
       if (!cancelled) {
         hydrated.current = true;
-        setPlans(mergeYear2026Trips(next));
+        setPlans(mergeYear2026Trips(nextPlans));
+        setJournals(nextJournals);
       }
     }
     hydrate();
@@ -68,6 +73,7 @@ export function useTravel() {
   }, [plans]);
 
   useEffect(() => {
+    if (!hydrated.current) return;
     setItem(JOURNALS_KEY, JSON.stringify(journals));
   }, [journals]);
 

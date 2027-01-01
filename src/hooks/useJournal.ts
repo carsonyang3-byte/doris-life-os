@@ -29,16 +29,20 @@ export function useJournal() {
     let cancelled = false;
     async function hydrate() {
       let next = loadEntries('me');
+      let nextChenchen = loadEntries('chenchen');
       if (supabase) {
         try {
-          const { data, error } = await supabase
-            .from('app_data')
-            .select('value')
-            .eq('key', STORAGE_KEY_ME)
-            .maybeSingle();
+          const [{ data, error }, { data: chenchenData, error: chenchenError }] = await Promise.all([
+            supabase.from('app_data').select('value').eq('key', STORAGE_KEY_ME).maybeSingle(),
+            supabase.from('app_data').select('value').eq('key', STORAGE_KEY_CHENCHEN).maybeSingle(),
+          ]);
           if (!error && data?.value) {
             const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
             if (Array.isArray(parsed)) next = parsed;
+          }
+          if (!chenchenError && chenchenData?.value) {
+            const parsed = typeof chenchenData.value === 'string' ? JSON.parse(chenchenData.value) : chenchenData.value;
+            if (Array.isArray(parsed) && parsed.length > 0) nextChenchen = parsed;
           }
         } catch (e) {
           console.warn('读取云端日记失败', e);
@@ -49,6 +53,7 @@ export function useJournal() {
         hydrated.current = true;
         saveEntries('me', merged);
         setMeEntries(merged);
+        setChenchenEntries(nextChenchen);
       }
     }
     hydrate();

@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
-import type { TodayRecord, Quote, LibraryItem } from '../types';
+import type { TodayRecord, Quote, LibraryItem, WereadSnapshot } from '../types';
+import { quotesFromWereadSnapshot } from '../lib/wereadQuotes';
 import { QUOTES, DAILY_QUESTION_SETS, DAILY_SET_KEYS } from '../lib/constants';
 import { formatDate, getGreeting, formatDateCN } from '../lib/utils';
 import { getItem, setItem } from '../lib/storage';
@@ -80,8 +81,10 @@ function hashDateKey(dateStr: string): number {
   return h >>> 0;
 }
 
-export function useQuotes(libraryItems?: LibraryItem[], todayStr?: string) {
+export function useQuotes(libraryItems?: LibraryItem[], todayStr?: string, snapshot?: WereadSnapshot | null) {
   const dateKey = todayStr ?? formatDate(new Date());
+
+  const snapshotQuotes = useMemo<Quote[]>(() => quotesFromWereadSnapshot(snapshot), [snapshot]);
 
   const libraryQuotes = useMemo<Quote[]>(() => {
     if (!libraryItems || libraryItems.length === 0) return [];
@@ -128,23 +131,31 @@ export function useQuotes(libraryItems?: LibraryItem[], todayStr?: string) {
     return quotes;
   }, [libraryItems]);
 
-  const allQuotes = useMemo<Quote[]>(() => {
-    if (libraryQuotes.length === 0) return [...QUOTES];
-    return [...libraryQuotes, ...QUOTES];
-  }, [libraryQuotes]);
+  const personalQuotes = snapshotQuotes.length > 0 ? snapshotQuotes : libraryQuotes;
 
-  const libraryLen = libraryQuotes.length;
+  const allQuotes = useMemo<Quote[]>(() => {
+    if (personalQuotes.length === 0) return [...QUOTES];
+    return personalQuotes;
+  }, [personalQuotes]);
+
+  const libraryLen = personalQuotes.length;
 
   const dailyBase = useMemo(() => {
     if (allQuotes.length === 0) return 0;
     return hashDateKey(dateKey) % allQuotes.length;
   }, [dateKey, allQuotes.length]);
 
-  const [step, setStep] = useState(0);
-
-  useEffect(() => {
-    setStep(0);
-  }, [dateKey, libraryLen, allQuotes.length]);
+  const [step, setStep] = useState(() => {
+    const key = `doris-quote-refresh-${dateKey}`;
+    try {
+      const seen = Number(sessionStorage.getItem(key) || '0');
+      const nextStep = Number.isFinite(seen) ? seen : 0;
+      sessionStorage.setItem(key, String(nextStep + 1));
+      return nextStep;
+    } catch {
+      return 0;
+    }
+  });
 
   const effIndex = (dailyBase + step) % (allQuotes.length || 1);
   const current: Quote = allQuotes[effIndex] ?? QUOTES[0];

@@ -453,7 +453,7 @@ export default function SettingsPage() {
 
       {/* 环境信息 */}
       <div className="text-xs text-gray-400 text-center pt-4">
-        <p>Doris' Life OS v1.1 • 数据存储在云端 • 最后更新: 2026-04-05</p>
+        <p>Doris' Life OS v1.1 • 数据存储在云端</p>
       </div>
     </div>
   );

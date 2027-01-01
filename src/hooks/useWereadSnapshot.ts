@@ -37,7 +37,14 @@ export function useWereadSnapshot(): { snapshot: WereadSnapshot | null; loading:
           .maybeSingle();
         if (!error && data?.value) {
           const parsed = parseSnapshot(typeof data.value === 'string' ? data.value : JSON.stringify(data.value));
-          if (parsed && !cancelled) setSnapshot(parsed);
+          if (parsed && !cancelled) {
+            setSnapshot(parsed);
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+            } catch {
+              /* ignore quota errors */
+            }
+          }
         }
       } catch (e) {
         console.warn('读取微信读书快照失败', e);
