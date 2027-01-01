@@ -1,6 +1,7 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import type { JournalEntry } from '../types';
-import { getItem, setItem } from '../lib/storage';
+import { getItem, setItem, supabase } from '../lib/storage';
+import { mergeYear2026Journal } from '../lib/year2026Highlights';
 
 const STORAGE_KEY_ME = 'life-os-journal-me';
 const STORAGE_KEY_CHENCHEN = 'life-os-journal-chenchen';
@@ -22,6 +23,39 @@ function saveEntries(owner: 'me' | 'chenchen', entries: JournalEntry[]) {
 export function useJournal() {
   const [meEntries, setMeEntries] = useState<JournalEntry[]>(() => loadEntries('me'));
   const [chenchenEntries, setChenchenEntries] = useState<JournalEntry[]>(() => loadEntries('chenchen'));
+  const hydrated = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function hydrate() {
+      let next = loadEntries('me');
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('app_data')
+            .select('value')
+            .eq('key', STORAGE_KEY_ME)
+            .maybeSingle();
+          if (!error && data?.value) {
+            const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+            if (Array.isArray(parsed)) next = parsed;
+          }
+        } catch (e) {
+          console.warn('读取云端日记失败', e);
+        }
+      }
+      const merged = mergeYear2026Journal(next);
+      if (!cancelled) {
+        hydrated.current = true;
+        saveEntries('me', merged);
+        setMeEntries(merged);
+      }
+    }
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const addEntry = useCallback((owner: 'me' | 'chenchen', entry: Omit<JournalEntry, 'id' | 'createdAt'>) => {
     const newEntry: JournalEntry = {

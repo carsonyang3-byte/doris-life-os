@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type { TravelPlan, TravelJournalEntry } from '../types';
-import { getItem, setItem } from '../lib/storage';
+import { getItem, setItem, supabase } from '../lib/storage';
+import { mergeYear2026Trips } from '../lib/year2026Highlights';
 
 const PLANS_KEY = 'doris_travel_plans';
 const JOURNALS_KEY = 'doris_travel_journals';
@@ -28,8 +29,41 @@ export function useTravel() {
       return [];
     }
   });
+  const hydrated = useRef(false);
 
   useEffect(() => {
+    let cancelled = false;
+    async function hydrate() {
+      let next = plans;
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('app_data')
+            .select('value')
+            .eq('key', PLANS_KEY)
+            .maybeSingle();
+          if (!error && data?.value) {
+            const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+            if (Array.isArray(parsed)) next = parsed;
+          }
+        } catch (e) {
+          console.warn('读取云端旅行失败', e);
+        }
+      }
+      if (!cancelled) {
+        hydrated.current = true;
+        setPlans(mergeYear2026Trips(next));
+      }
+    }
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated.current) return;
     setItem(PLANS_KEY, JSON.stringify(plans));
   }, [plans]);
 

@@ -1,8 +1,9 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { LibraryItem, WereadHighlightEntry } from '../types';
 import type { WereadImportPayload, WereadBookPayload } from '../lib/wereadApi';
-import { getItem, setItem } from '../lib/storage';
+import { getItem, setItem, supabase } from '../lib/storage';
 import { formatDate } from '../lib/utils';
+import { mergeYear2026Library } from '../lib/year2026Highlights';
 
 const STORAGE_KEY = 'doris_library';
 
@@ -30,8 +31,43 @@ export function useLibrary() {
       return [];
     }
   });
+  const hydrated = useRef(false);
 
   useEffect(() => {
+    let cancelled = false;
+    async function hydrate() {
+      let next = items;
+      if (supabase) {
+        try {
+          const { data, error } = await supabase
+            .from('app_data')
+            .select('value, updated_at')
+            .eq('key', STORAGE_KEY)
+            .maybeSingle();
+          if (!error && data?.value) {
+            const parsed = typeof data.value === 'string' ? JSON.parse(data.value) : data.value;
+            if (Array.isArray(parsed)) next = parsed;
+          }
+        } catch (e) {
+          console.warn('读取云端书库失败', e);
+        }
+      }
+      const merged = mergeYear2026Library(next);
+      if (!cancelled) {
+        hydrated.current = true;
+        setItems(merged);
+      }
+    }
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
+    // 只在首次进入时从云端取一次，避免空的本地状态把云端书库覆盖掉
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated.current) return;
     setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items]);
 
