@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, Fragment, useRef } from 'react';
 import { ChevronRight, ChevronLeft, CheckCircle2, Sun, Eye, Sparkles, CalendarDays, Settings, RefreshCw, Plus, Pencil, Trash2, X, Check } from 'lucide-react';
-import { useToday, useTodayData, useQuotes, useWeeklyFocus, useHabits, useMoney, useGoals, useScoring, useLibrary, useVisionEngineShared } from '../hooks';
+import { useToday, useTodayData, useQuotes, useWeeklyFocus, useHabits, useMoney, useGoals, useScoring, useLibrary, useVisionEngineShared, useWereadSnapshot } from '../hooks';
 import { useAIInsight, parseInsightSections } from '../hooks/useAIInsight';
 import type { InsightTab } from '../hooks/useAIInsight';
 import { useGoalProgress } from '../hooks/useGoalProgress';
@@ -16,7 +16,8 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
   const { todayStr, dateCN } = useToday();
   const { tasks, setTasks, happy, setHappy, awareness, setAwareness, save, saved } = useTodayData();
   const { items: libraryItems } = useLibrary();
-  const { current: quote, next, isFromLibrary, libraryCount } = useQuotes(libraryItems, todayStr);
+  const { snapshot: wereadSnapshot } = useWereadSnapshot();
+  const { current: quote, next, isFromLibrary, libraryCount } = useQuotes(libraryItems, todayStr, wereadSnapshot);
   const { focus, dimensions, updateFocus } = useWeeklyFocus();
   const { data: habitData, habitList, toggleHabit, addHabit, removeHabit, renameHabit, getHabitStreak, getJournalDays, getHabitYearlyCount, getHeatmapData } = useHabits();
   const { records: moneyRecords, getWeeklyData } = useMoney();
@@ -132,7 +133,7 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
                 <div className="w-2 h-2 rounded-full bg-[var(--accent)] dot-pulse" />
                 <h2 className="section-title text-[var(--accent)]">Daily Quote</h2>
                 {isFromLibrary && (
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent)]/10 text-[var(--accent)]">我的笔记</span>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent)]/10 text-[var(--accent)]">我的划线</span>
                 )}
               </div>
               <button onClick={next} className="btn-sm">
@@ -142,7 +143,7 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
             </div>
             {libraryCount === 0 && (
               <div className="text-[10px] text-[var(--text-muted)] mb-1">
-                从 Library 导入微信读书笔记后，这里会展示你的划线金句
+                微信读书同步完成后，这里会自动显示你的划线
               </div>
             )}
           <div className="relative min-h-[200px] flex flex-col justify-center">

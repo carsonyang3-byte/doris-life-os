@@ -60,12 +60,12 @@ export default function Layout({ activePage, onPageChange, children }: LayoutPro
       </div>
 
       {/* Navigation Tabs */}
-      <div className="max-w-[1100px] mx-auto w-full px-6 border-b border-[var(--border)] flex gap-1">
+      <div className="max-w-[1100px] mx-auto w-full px-4 sm:px-6 border-b border-[var(--border)] flex gap-1 overflow-x-auto">
         {NAV_ITEMS.map(({ page, label }) => (
           <button
             key={page}
             onClick={() => onPageChange(page)}
-            className={`text-[12px] font-medium py-3 px-4 relative transition-colors duration-200 tracking-wide bg-transparent border-none cursor-pointer ${
+            className={`shrink-0 text-[12px] font-medium py-3 px-3 sm:px-4 relative transition-colors duration-200 tracking-wide bg-transparent border-none cursor-pointer ${
               activePage === page
                 ? 'text-[var(--accent-dark)]'
                 : 'text-[var(--text-muted)] hover:text-[var(--text-secondary)]'

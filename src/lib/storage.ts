@@ -63,6 +63,8 @@ export async function checkPassword(input: string): Promise<boolean> {
     }
     return String(parsed) === input;
   } catch {
+    const legacy = stored.match(/password['"]?\s*[:=]\s*['"]([^'"]+)['"]/);
+    if (legacy) return legacy[1] === input;
     return stored === input;
   }
 }
@@ -159,7 +161,21 @@ function setLocalTimestamp(key: string): void {
   }
 }
 
-/** 初始化：先加载 localStorage（立即可用），再异步合并云端数据 */
+function isEmptyStoredValue(value: string | null | undefined): boolean {
+  if (value == null) return true;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === '[]' || trimmed === '{}' || trimmed === 'null') return true;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) return parsed.length === 0;
+    if (parsed && typeof parsed === 'object') return Object.keys(parsed).length === 0;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/** 初始化：先加载 localStorage，再等云端合并完成，避免空的本地状态先写回云端 */
 async function init(): Promise<void> {
   if (initialized) return;
   
@@ -178,13 +194,36 @@ async function init(): Promise<void> {
     initialized = true; // 标记为已初始化，让应用可以开始工作
     console.log(`Storage initialized with ${Object.keys(cache).length} items from localStorage`);
     
-    // 第二步：异步从云端拉取并智能合并（不阻塞 UI）
+    // 第二步：等云端合并完成后再让页面读写，避免新设备上的空数组覆盖云端
     if (useSupabase && supabase) {
-      mergeFromCloudAsync();
+      await mergeFromCloudAsync();
+      await loadAuthPasswordFromCloud();
     }
   } catch (e) {
     console.warn('Storage init failed:', e);
     initialized = true;
+  }
+}
+
+async function loadAuthPasswordFromCloud(): Promise<void> {
+  if (!supabase) return;
+  try {
+    const existing = localStorage.getItem(AUTH_KEY);
+    if (existing) {
+      cache[AUTH_KEY] = existing;
+      return;
+    }
+    const { data, error } = await supabase
+      .from('app_data')
+      .select('value')
+      .eq('key', AUTH_KEY)
+      .maybeSingle();
+    if (error || data?.value == null) return;
+    const value = typeof data.value === 'string' ? data.value : JSON.stringify(data.value);
+    cache[AUTH_KEY] = value;
+    localStorage.setItem(AUTH_KEY, value);
+  } catch (e) {
+    console.warn('读取云端登录状态失败', e);
   }
 }
 
@@ -248,6 +287,15 @@ async function mergeFromCloudAsync(): Promise<void> {
       // 否则：本地数据更新或相同 → 保持本地不变
       
       if (shouldUseCloudData) {
+        const localVal = cache[item.key] ?? null;
+        // 云端若已被空数组/空对象覆盖，而本机还有旧数据，保留本机并写回云端
+        if (localVal && isEmptyStoredValue(item.value) && !isEmptyStoredValue(localVal)) {
+          skippedCount++;
+          syncToCloud(item.key, localVal).catch((error) => {
+            console.warn('Restore local data to cloud failed for key:', item.key, error);
+          });
+          continue;
+        }
         cache[item.key] = item.value;
         try {
           localStorage.setItem(item.key, item.value);

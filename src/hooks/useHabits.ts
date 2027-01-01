@@ -32,45 +32,8 @@ function saveHabitList(list: string[]) {
   setItem(HABIT_LIST_KEY, JSON.stringify(list));
 }
 
-function seededRandom(seed: number) {
-  let s = seed;
-  return () => {
-    s = (s * 16807) % 2147483647;
-    return (s - 1) / 2147483646;
-  };
-}
-
-function seedHabitData() {
-  const existing = loadHabitData();
-  // 有数据就跳过，避免重复 seed 堆积
-  const hasRealData = Object.values(existing).some((h) => Object.keys(h).length > 0);
-  if (hasRealData) return;
-  const data: HabitData = {};
-  const rand = seededRandom(42);
-  const today = new Date();
-  for (let i = 59; i >= 1; i--) {
-    const date = new Date(today);
-    date.setDate(date.getDate() - i);
-    const dateStr = formatDate(date);
-    const dayIndex = 59 - i;
-    const recencyBoost = Math.min(dayIndex / 30, 0.85);
-    const baseRate = 0.5 + recencyBoost * 0.35;
-    const isWeekend = date.getDay() === 0 || date.getDay() === 6;
-    const habits: Record<string, boolean> = {};
-    HABIT_KEYS.forEach((key) => {
-      const rate = isWeekend && key === '阅读' ? baseRate + 0.15 : baseRate;
-      habits[key] = rand() < rate;
-    });
-    data[dateStr] = habits;
-  }
-  saveHabitData(data);
-}
-
 export function useHabits() {
-  const [data, setData] = useState<HabitData>(() => {
-    seedHabitData();
-    return loadHabitData();
-  });
+  const [data, setData] = useState<HabitData>(() => loadHabitData());
 
   const [habitList, setHabitList] = useState<string[]>(() => loadHabitList());
 

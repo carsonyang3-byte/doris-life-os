@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, type ReactNode } from 'react';
 import { Plus, Trash2, X, ChevronDown, ChevronUp, Check, Settings2 } from 'lucide-react';
 import { useGoals, useVisionEngineShared, useHabits } from '../hooks';
 import { useGoalProgress } from '../hooks/useGoalProgress';
@@ -153,8 +153,14 @@ export default function GoalsPage() {
     [goals, goalYear]
   );
 
-  const hasCurrentYearGoals = availableYears.includes(new Date().getFullYear());
-  const hasGoalYearGoals = availableYears.includes(goalYear);
+  const goalYears = useMemo(() => {
+    const years = new Set<number>(availableYears);
+    goals.forEach((g) => {
+      if (g.year) years.add(g.year);
+    });
+    years.add(new Date().getFullYear());
+    return Array.from(years).sort((a, b) => b - a);
+  }, [availableYears, goals]);
 
   const handleAddYearGoals = () => {
     // 为当前选中的年份创建默认目标
@@ -177,7 +183,7 @@ export default function GoalsPage() {
       <div className="card-base">
         <SectionHeader dot="success" title={`${goalYear} Goals`} extra={
           <div className="flex gap-1 items-center">
-            {availableYears.map((y) => (
+            {goalYears.map((y) => (
               <button
                 key={y}
                 onClick={() => switchYear(y)}
@@ -647,14 +653,15 @@ export default function GoalsPage() {
   );
 }
 
-function SectionHeader({ dot, title }: { dot: string; title: string }) {
+function SectionHeader({ dot, title, extra }: { dot: string; title: string; extra?: ReactNode }) {
   const dotColor = dot === 'accent' ? 'var(--accent)' : dot === 'success' ? 'var(--success)' : dot === 'info' ? 'var(--info)' : 'var(--warning)';
   return (
-    <div className="flex items-center justify-between mb-4">
+    <div className="flex items-center justify-between mb-4 gap-2">
       <div className="flex items-center gap-2">
         <div className="w-2 h-2 rounded-full dot-pulse" style={{ background: dotColor }} />
         <h2 className="section-title" style={{ color: dotColor }}>{title}</h2>
       </div>
+      {extra}
     </div>
   );
 }

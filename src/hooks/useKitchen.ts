@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type {
   Recipe, RecipePlatform, MealPlan, MealPlanDay, ShoppingItem,
   MainIngredient, ProteinTier,
@@ -204,7 +204,12 @@ export function useKitchen() {
     }
   });
 
+  const recipesHydrated = useRef(false);
   useEffect(() => {
+    if (!recipesHydrated.current) {
+      recipesHydrated.current = true;
+      return;
+    }
     setItem(RECIPES_KEY, JSON.stringify(recipes));
   }, [recipes]);
 
@@ -442,7 +447,12 @@ export function useKitchen() {
     [plans, currentWeek]
   );
 
+  const plansHydrated = useRef(false);
   useEffect(() => {
+    if (!plansHydrated.current) {
+      plansHydrated.current = true;
+      return;
+    }
     setItem(PLANS_KEY, JSON.stringify(plans));
   }, [plans]);
 
@@ -611,7 +621,12 @@ export function useKitchen() {
     }
   });
 
+  const checkedHydrated = useRef(false);
   useEffect(() => {
+    if (!checkedHydrated.current) {
+      checkedHydrated.current = true;
+      return;
+    }
     setItem(CHECKED_KEY, JSON.stringify(checked));
   }, [checked]);
 
