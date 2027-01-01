@@ -5,7 +5,9 @@ import { useAIInsight, parseInsightSections } from '../hooks/useAIInsight';
 import type { InsightTab } from '../hooks/useAIInsight';
 import { useGoalProgress } from '../hooks/useGoalProgress';
 import { useGoalPace } from '../hooks/useGoalPace';
-import { VISION, DAILY_QUESTION_SETS, DAILY_SET_KEYS } from '../lib/constants';
+import { VISION } from '../lib/constants';
+import WeeklyReviewCard from '../components/WeeklyReviewCard';
+import { DAILY_PLACEHOLDER, DAILY_PROMPT, loadSmallDifference, saveSmallDifference, isWeekend } from '../lib/reflectStore';
 import { formatDate, getWeekRange } from '../lib/utils';
 import { getItem, setItem } from '../lib/storage';
 
@@ -548,20 +550,17 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
 
       {/* Row 6: Reflect Mini */}
       <div className="card-base">
-        <SectionHeader dot="purple" title="Reflect" extra={
+        <SectionHeader dot="purple" title="小不同" extra={
           <button
             onClick={() => onPageChange && onPageChange('reflect')}
             className="text-[11px] text-[var(--text-muted)] bg-[var(--bg-subtle)] px-2.5 py-1 rounded-md cursor-pointer hover:text-[var(--accent)] transition-colors font-medium hover:bg-[var(--bg-hover)]"
           >
-            All Questions →
+            打开 →
           </button>
         } />
-        <ReflectMini question={useToday().todayQ} setLabel={(() => {
-          const d = new Date();
-          const dayOfYear = Math.floor((d.getTime() - new Date(d.getFullYear(), 0, 0).getTime()) / 86400000);
-          return DAILY_SET_KEYS[dayOfYear % DAILY_SET_KEYS.length];
-        })()} />
+        <DailyDifferenceMini />
       </div>
+      {isWeekend() && <WeeklyReviewCard />}
 
       {/* Row 7: Goals + Vision Distance (积分驱动) */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -769,20 +768,32 @@ function MoneySparkline({ weeks, height = 40 }: { weeks: { income: number; expen
   );
 }
 
-function ReflectMini({ question, setLabel }: { question: { q: string; framework: string }; setLabel?: string }) {
+function DailyDifferenceMini() {
+  const todayStr = formatDate(new Date());
+  const existing = loadSmallDifference(todayStr);
+  const [text, setText] = useState(existing?.text || '');
+  const [saved, setSaved] = useState(false);
   return (
     <div className="rounded-xl p-5 bg-[var(--bg-subtle)] border-l-[3px] border-[var(--accent)]">
-      <div className="text-[15px] font-medium text-[var(--text-primary)] leading-[1.6] mb-3">{question.q}</div>
-      <div className="flex items-center gap-2">
-        <span className="inline-block text-[10px] px-2 py-1 rounded font-medium tracking-wide" style={{ background: 'rgba(201,169,110,0.1)', color: 'var(--accent-dark)' }}>
-          {question.framework}
-        </span>
-        {setLabel && (
-          <span className="inline-block text-[10px] px-2 py-1 rounded font-medium" style={{ background: 'rgba(201,169,110,0.06)', color: 'var(--text-muted)' }}>
-            {setLabel}
-          </span>
-        )}
-      </div>
+      <div className="text-[15px] font-medium text-[var(--text-primary)] leading-[1.6] mb-3">{DAILY_PROMPT}</div>
+      <textarea
+        className="today-textarea w-full"
+        rows={2}
+        placeholder={DAILY_PLACEHOLDER}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <button
+        type="button"
+        className="btn-save mt-2"
+        onClick={() => {
+          if (!text.trim()) return;
+          saveSmallDifference({ date: todayStr, text: text.trim(), photo: existing?.photo, updatedAt: new Date().toISOString() });
+          setSaved(true);
+        }}
+      >
+        {saved ? '已记下' : '记下'}
+      </button>
     </div>
   );
 }

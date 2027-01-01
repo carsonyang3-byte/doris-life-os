@@ -336,6 +336,23 @@ export function getItem(key: string): string | null {
   return cache[key] ?? null;
 }
 
+/** 列出本地已同步的键，用来读取旧的反思记录，不改动原数据。 */
+export function listKeys(prefix: string): string[] {
+  const keys = new Set<string>();
+  Object.keys(cache).forEach((key) => {
+    if (key.startsWith(prefix)) keys.add(key);
+  });
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(prefix) && !key.startsWith('__local_ts_')) keys.add(key);
+    }
+  } catch {
+    /* ignore */
+  }
+  return Array.from(keys).sort();
+}
+
 /** 从云端刷新数据（手动触发，强制以云端为准） */
 export async function refreshFromCloud(): Promise<void> {
   if (!useSupabase || !supabase) {
