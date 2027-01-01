@@ -3,7 +3,6 @@ import { useLibrary } from '../hooks';
 import { useToday } from '../hooks';
 import type { LibraryItem } from '../types';
 import WereadReadingPanel from '../components/WereadReadingPanel';
-import HighlightReview from '../components/HighlightReview';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, LineChart, Line, CartesianGrid } from 'recharts';
 
 const TYPE_CONFIG = {
@@ -210,7 +209,6 @@ export default function LibraryPage() {
       </div>
 
       <WereadReadingPanel />
-      <HighlightReview />
 
       {/* 阅读统计 */}
       {readingStats.totalBooks > 0 && (
