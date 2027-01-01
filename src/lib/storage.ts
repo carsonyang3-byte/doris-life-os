@@ -501,7 +501,6 @@ export async function migrateFromLocalStorage(): Promise<number> {
     'life-os-journal-chenchen',
     'doris_library',
     'doris_weread_snapshot',
-    'doris_highlight_stars',
     'doris_goal_book_tags',
     'doris_strength_log',
     'doris_body_metrics',
