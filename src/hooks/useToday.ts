@@ -1,6 +1,7 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import type { TodayRecord, Quote, LibraryItem, WereadSnapshot } from '../types';
 import { quotesFromWereadSnapshot } from '../lib/wereadQuotes';
+import { STAR_KEY } from '../lib/highlightStars';
 import { QUOTES, DAILY_QUESTION_SETS, DAILY_SET_KEYS } from '../lib/constants';
 import { formatDate, getGreeting, formatDateCN } from '../lib/utils';
 import { getItem, setItem } from '../lib/storage';
@@ -84,7 +85,14 @@ function hashDateKey(dateStr: string): number {
 export function useQuotes(libraryItems?: LibraryItem[], todayStr?: string, snapshot?: WereadSnapshot | null) {
   const dateKey = todayStr ?? formatDate(new Date());
 
-  const snapshotQuotes = useMemo<Quote[]>(() => quotesFromWereadSnapshot(snapshot), [snapshot]);
+  const snapshotQuotes = useMemo<Quote[]>(() => {
+    let stars: string[] = [];
+    try {
+      const parsed = JSON.parse(getItem(STAR_KEY) || '[]');
+      if (Array.isArray(parsed)) stars = parsed;
+    } catch { /* ignore */ }
+    return quotesFromWereadSnapshot(snapshot, stars);
+  }, [snapshot]);
 
   const libraryQuotes = useMemo<Quote[]>(() => {
     if (!libraryItems || libraryItems.length === 0) return [];

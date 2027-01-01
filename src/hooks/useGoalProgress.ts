@@ -41,7 +41,7 @@ function getCurrentMonthPrefix(): string {
 }
 
 // 根据规则计算进度，返回 { progress: number, reason: string }
-function calculateByRule(rule: AutoCalcRule): { progress: number; reason: string } {
+function calculateByRule(rule: AutoCalcRule, year = new Date().getFullYear()): { progress: number; reason: string } {
   switch (rule.type) {
     case 'habit_rate': {
       // 过去 N 天某习惯的完成率
@@ -58,13 +58,15 @@ function calculateByRule(rule: AutoCalcRule): { progress: number; reason: string
     case 'library_count': {
       // 已完成数 / 目标数
       const items = loadJSON<any[]>(STORAGE_KEYS.library, []);
-      const count = items.filter(
-        (i) => i.type === rule.itemType && i.status === rule.statusFilter
-      ).length;
+      const count = items.filter((i) => {
+        if (i.type !== rule.itemType || i.status !== rule.statusFilter) return false;
+        const stamp = String(i.finishedDate || i.date || '');
+        return stamp.startsWith(String(year));
+      }).length;
       const rate = Math.round((count / rule.target) * 100);
       return {
         progress: Math.min(rate, 100),
-        reason: `已完成 ${count}/${rule.target}（${rate}%）`,
+        reason: `${year} 年完成 ${count}/${rule.target}（${rate}%）`,
       };
     }
 
@@ -150,7 +152,7 @@ export function useGoalProgress(goals: Goal[]): GoalCalcResult {
         };
       }
 
-      const { progress: autoProgress, reason: autoReason } = calculateByRule(goal.autoCalc);
+      const { progress: autoProgress, reason: autoReason } = calculateByRule(goal.autoCalc, goal.year || new Date().getFullYear());
 
       if (goal.manualOverride) {
         // 用户手动覆盖了，显示手动值

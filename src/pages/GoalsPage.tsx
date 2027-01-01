@@ -3,6 +3,8 @@ import { Plus, Trash2, X, ChevronDown, ChevronUp, Check, Settings2 } from 'lucid
 import { useGoals, useVisionEngineShared, useHabits } from '../hooks';
 import { useGoalProgress } from '../hooks/useGoalProgress';
 import type { Goal, AutoCalcRule } from '../types';
+import Goals2027Panel from '../components/Goals2027Panel';
+import { useGoalPace } from '../hooks/useGoalPace';
 
 export default function GoalsPage() {
   const { goals, projects, updateProgress, addGoal, deleteGoal, addProject, deleteProject, updateProjectTitle, updateProjectStatus } = useGoals();
@@ -33,6 +35,7 @@ export default function GoalsPage() {
   
   // 获取习惯列表用于手动映射
   const { habitList } = useHabits();
+  const goalPace = useGoalPace(2027);
 
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [editValue, setEditValue] = useState('');
@@ -212,6 +215,9 @@ export default function GoalsPage() {
             )}
           </div>
         } />
+        {goalYear === 2027 ? (
+          <Goals2027Panel />
+        ) : (
         <div className="flex flex-col gap-2.5">
           {filteredGoals.length === 0 ? (
             <div className="text-center py-8">
@@ -326,6 +332,8 @@ export default function GoalsPage() {
             );
           })}
         </div>
+        )}
+        {goalYear !== 2027 && (
         <div className="flex flex-col gap-2 mt-4">
           <div className="flex items-center gap-2">
             <input
@@ -404,6 +412,7 @@ export default function GoalsPage() {
             </div>
           )}
         </div>
+        )}
       </div>
 
       {/* Projects */}
@@ -512,7 +521,30 @@ export default function GoalsPage() {
           </div>
         </div>
         <p className="text-[12px] text-[var(--text-muted)] mb-4">你离理想中的自己还有多远？</p>
-        <VisionDistance data={visionDistance} onUpdate={updateDimension} onReset={resetVisionDistance} onResetToAuto={resetDimensionToAuto} customDimensions={customDimensions} />
+        <VisionDistance
+          data={visionDistance.map((dim) => {
+            const derived = goalYear === 2027 ? goalPace.vision[dim.label] : null;
+            const manual = customDimensions.find((d) => d.label === dim.label)?.manualOverride;
+            if (derived && !manual) return { ...dim, current: derived.value };
+            return dim;
+          })}
+          onUpdate={updateDimension}
+          onReset={resetVisionDistance}
+          onResetToAuto={resetDimensionToAuto}
+          customDimensions={customDimensions}
+        />
+        {goalYear === 2027 && (
+          <div className="mt-3 space-y-1">
+            {visionDistance.map((dim) => {
+              const derived = goalPace.vision[dim.label];
+              return (
+                <div key={dim.label} className="text-[11px] text-[var(--text-muted)]">
+                  {dim.label}：{derived ? derived.note : '暂无对应数据，可手动填写'}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* 管理维度 Modal */}
@@ -697,7 +729,7 @@ function VisionDistance({ data, onUpdate, onReset, onResetToAuto, customDimensio
     <>
       <div className="flex justify-between items-center mb-3">
         <div className="text-[11px] text-[var(--text-muted)]">
-          {allZero ? '点击数值设置你的 Vision Distance' : '点击数值编辑，Reset 清空'}
+          {allZero ? '有数据的维度会按目标自动显示，没有数据的可以手动填写' : '点击数值编辑，Reset 清空'}
         </div>
         <button
           onClick={onReset}
