@@ -37,7 +37,7 @@ function getCurrentMonthPrefix(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
-function calcByRule(rule: AutoCalcRule): number {
+function calcByRule(rule: AutoCalcRule, year = CURRENT_YEAR): number {
   switch (rule.type) {
     case 'habit_rate': {
       const habits = loadJSON<Record<string, Record<string, boolean>>>(STORAGE_KEYS.habits, {});
@@ -47,7 +47,12 @@ function calcByRule(rule: AutoCalcRule): number {
     }
     case 'library_count': {
       const items = loadJSON<any[]>(STORAGE_KEYS.library, []);
-      const count = items.filter((i) => i.type === rule.itemType && i.status === rule.statusFilter).length;
+      const yearKey = String(year);
+      const count = items.filter((i) => {
+        if (i.type !== rule.itemType || i.status !== rule.statusFilter) return false;
+        const stamp = String(i.finishedDate || i.date || '');
+        return stamp.startsWith(yearKey);
+      }).length;
       return Math.min(Math.round((count / rule.target) * 100), 100);
     }
     case 'money_monthly': {
@@ -84,7 +89,7 @@ function syncAutoProgress(goals: Goal[]): Goal[] {
   let changed = false;
   const updated = goals.map((g) => {
     if (g.autoCalc && !g.manualOverride) {
-      const newProgress = calcByRule(g.autoCalc);
+      const newProgress = calcByRule(g.autoCalc, g.year);
       if (newProgress !== g.progress) {
         changed = true;
         return { ...g, progress: newProgress };
@@ -96,18 +101,35 @@ function syncAutoProgress(goals: Goal[]): Goal[] {
   return updated;
 }
 
+const GOALS_2027: Goal[] = [
+  { title: '深入哲学和佛学', desc: '2027 年读完 6 本哲学、佛学或相近的书，每月一篇阅读或觉察笔记', progress: 0, color: '#5B9BD5', dimension: 'inner', year: 2027 },
+  { title: '身体健康', desc: '每周力量训练 2 次，日均 8000 步以上', progress: 0, color: '#5BAD6F', dimension: 'energy', year: 2027 },
+  { title: '阅读和好奇', desc: '2027 年阅读约 250 小时', progress: 0, color: '#C9A96E', dimension: 'growth', year: 2027 },
+  { title: '活在当下', desc: '每月一篇平常日子，每季一次短途出行', progress: 0, color: '#E8963F', dimension: 'family', year: 2027 },
+];
+
+function ensure2027Goals(goals: Goal[]): Goal[] {
+  const yearGoals = goals.filter((g) => g.year === 2027);
+  const onlyOldDefaults = yearGoals.length > 0 && yearGoals.every((g) => ['冥想习惯养成', '读完12本书', '体重管理'].includes(g.title));
+  if (yearGoals.length > 0 && !onlyOldDefaults) return goals;
+  const kept = goals.filter((g) => g.year !== 2027);
+  const next = [...kept, ...GOALS_2027];
+  saveGoals(next);
+  return next;
+}
+
 function loadGoals(): Goal[] {
   try {
     const saved = getItem(GOALS_KEY);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (!Array.isArray(parsed)) return syncAutoProgress([...DEFAULT_GOALS]);
+      if (!Array.isArray(parsed)) return ensure2027Goals(syncAutoProgress([...DEFAULT_GOALS]));
       const migrated = parsed.map((g: Goal) => g.year ? g : { ...g, year: CURRENT_YEAR });
-      return syncAutoProgress(migrated);
+      return ensure2027Goals(syncAutoProgress(migrated));
     }
-    return syncAutoProgress([...DEFAULT_GOALS]);
+    return ensure2027Goals(syncAutoProgress([...DEFAULT_GOALS]));
   } catch {
-    return syncAutoProgress([...DEFAULT_GOALS]);
+    return ensure2027Goals(syncAutoProgress([...DEFAULT_GOALS]));
   }
 }
 

@@ -4,6 +4,7 @@ import { useToday, useTodayData, useQuotes, useWeeklyFocus, useHabits, useMoney,
 import { useAIInsight, parseInsightSections } from '../hooks/useAIInsight';
 import type { InsightTab } from '../hooks/useAIInsight';
 import { useGoalProgress } from '../hooks/useGoalProgress';
+import { useGoalPace } from '../hooks/useGoalPace';
 import { VISION, DAILY_QUESTION_SETS, DAILY_SET_KEYS } from '../lib/constants';
 import { formatDate, getWeekRange } from '../lib/utils';
 import { getItem, setItem } from '../lib/storage';
@@ -23,6 +24,7 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
   const { records: moneyRecords, getWeeklyData } = useMoney();
   const { goals } = useGoals();
   const { details: goalDetails } = useGoalProgress(goals);
+  const goalPace = useGoalPace(new Date().getFullYear());
   const { dimensions: scoreDims, todayScore } = useScoring();
   
   // 使用共享的 Vision Engine 状态（跨页面同步）
@@ -33,13 +35,7 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
     getDimensionDetails,
   } = useVisionEngineShared();
 
-  // 首次加载自动计算 Vision Distance（仅当 localStorage 无数据时）
-  useEffect(() => {
-    const hasStoredData = getItem(`life-os-vision-distance-${new Date().getFullYear()}`);
-    if (!hasStoredData && !isCalculating) {
-      calculateVisionDistance();
-    }
-  }, []);
+  // 2027 年起不再用关键词估一个百分比；有目标数据的维度由目标进度带出。
 
   // ---- Today 日期选择器 ----
   const [selectedDate, setSelectedDate] = useState(todayStr);
@@ -579,8 +575,10 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
             </button>
           } />
           <div className="flex flex-col gap-2.5">
-            {goals.slice(0, 3).map((g, i) => (
-              <GoalItem key={g.title} goal={g} progress={goalDetails[i]?.progress ?? g.progress} isAuto={!!g.autoCalc && !goalDetails[i]?.isManual} />
+            {(new Date().getFullYear() === 2027 ? goalPace.paces : goals.filter((g) => g.year === new Date().getFullYear()).slice(0, 4)).map((g, i) => (
+              'state' in g
+                ? <GoalItem key={g.title} goal={g} progress={g.ratio} state={g.state} isAuto />
+                : <GoalItem key={g.title} goal={g} progress={goalDetails[goals.indexOf(g)]?.progress ?? g.progress} isAuto={!!g.autoCalc && !goalDetails[goals.indexOf(g)]?.isManual} />
             ))}
           </div>
         </div>
@@ -598,13 +596,17 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
             <span className="ml-1 text-[10px] text-[var(--text-muted)]">点击数值编辑，Reset 清空</span>
           </p>
           <VisionDistance 
-            dimensions={visionDistance.map((dim, index) => ({
-              key: dim.label,
-              label: dim.label,
-              color: dim.color,
-              percent: dim.current,
-              score: Math.round(dim.current * 3.3),
-            }))} 
+            dimensions={visionDistance.map((dim) => {
+              const derived = new Date().getFullYear() === 2027 ? goalPace.vision[dim.label] : null;
+              const percent = derived ? derived.value : dim.current;
+              return {
+                key: dim.label,
+                label: dim.label,
+                color: dim.color,
+                percent,
+                score: Math.round(percent * 3.3),
+              };
+            })} 
             descriptions={(() => {
               const map: Record<string, string> = {};
               visionDistance.forEach((dim, idx) => {
@@ -785,7 +787,7 @@ function ReflectMini({ question, setLabel }: { question: { q: string; framework:
   );
 }
 
-function GoalItem({ goal, progress, isAuto }: { goal: { title: string; color: string }; progress: number; isAuto: boolean }) {
+function GoalItem({ goal, progress, isAuto, state }: { goal: { title: string; color: string }; progress: number; isAuto: boolean; state?: string }) {
   return (
     <div className="flex items-center gap-3 p-3.5 rounded-xl bg-[var(--bg-subtle)] transition-colors duration-200 hover:bg-[var(--bg-hover)]">
       <div className="w-1 h-7 rounded-sm shrink-0" style={{ background: goal.color }} />
@@ -795,7 +797,7 @@ function GoalItem({ goal, progress, isAuto }: { goal: { title: string; color: st
           <div className="h-full rounded-full transition-all duration-700" style={{ width: `${progress}%`, background: goal.color }} />
         </div>
       </div>
-      <span className="text-[12px] font-semibold shrink-0" style={{ color: goal.color }}>{progress}%</span>
+      <span className="text-[12px] font-semibold shrink-0" style={{ color: goal.color }}>{state || `${progress}%`}</span>
     </div>
   );
 }
@@ -823,7 +825,7 @@ function VisionDistance({
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-[12px] font-medium text-[var(--text-secondary)]">{dim.label}</span>
             <span className="text-[11px] font-semibold" style={{ color: dim.color }}>
-              {dim.percent > 0 ? `${dim.percent}%` : '未设置'}
+              {dim.percent > 0 ? `${dim.percent}%` : '暂无数据'}
             </span>
           </div>
           <div className="h-2 bg-[var(--bg-subtle)] rounded overflow-hidden">
