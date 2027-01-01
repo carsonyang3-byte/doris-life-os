@@ -1282,7 +1282,9 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     merged = merge_books(snapshot["shelf"]["books"], existing)
 
-    if not summary["ebookCount"] and not existing:
+    if not summary["ebookCount"] and existing:
+        logger.warning("书架没有返回电子书，保留现有 Library，避免写成空列表")
+    elif not summary["ebookCount"] and not existing:
         logger.info("书架为空，仍写入快照")
     else:
         logger.info("→ 写入 Library...")

@@ -1,20 +1,55 @@
-import { useMemo } from 'react';
+import { useEffect, useState } from 'react';
 import type { WereadSnapshot } from '../types';
-import { getItem } from '../lib/storage';
+import { getItem, supabase } from '../lib/storage';
 
 const STORAGE_KEY = 'doris_weread_snapshot';
 
-/** 读取 GitHub Actions 同步下来的微信读书完整快照。当前阅读页尚未改版，此 hook 先把数据准备好。 */
-export function useWereadSnapshot(): WereadSnapshot | null {
-  return useMemo(() => {
-    try {
-      const raw = getItem(STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as WereadSnapshot;
-      if (!parsed || parsed.schemaVersion !== 1) return null;
-      return parsed;
-    } catch {
-      return null;
+function parseSnapshot(raw: string | null): WereadSnapshot | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as WereadSnapshot;
+    if (!parsed || parsed.schemaVersion !== 1) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+/** 读取微信读书完整快照：先用本地缓存，再从 Supabase 拉最新一份。 */
+export function useWereadSnapshot(): { snapshot: WereadSnapshot | null; loading: boolean } {
+  const [snapshot, setSnapshot] = useState<WereadSnapshot | null>(() => parseSnapshot(getItem(STORAGE_KEY)));
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      const local = parseSnapshot(getItem(STORAGE_KEY));
+      if (local && !cancelled) setSnapshot(local);
+      if (!supabase) {
+        if (!cancelled) setLoading(false);
+        return;
+      }
+      try {
+        const { data, error } = await supabase
+          .from('app_data')
+          .select('value')
+          .eq('key', STORAGE_KEY)
+          .maybeSingle();
+        if (!error && data?.value) {
+          const parsed = parseSnapshot(typeof data.value === 'string' ? data.value : JSON.stringify(data.value));
+          if (parsed && !cancelled) setSnapshot(parsed);
+        }
+      } catch (e) {
+        console.warn('读取微信读书快照失败', e);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
+    load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  return { snapshot, loading };
 }
