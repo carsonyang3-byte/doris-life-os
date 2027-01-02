@@ -3,7 +3,7 @@
  *   node --experimental-strip-types scripts/test-meal-plan.mjs
  */
 import { LEGACY_RECIPES } from '../src/data/legacyRecipes.ts';
-import { computeWeekPlan, getWeekStart, toDateStr, validateWeekPlan, buildEmptyWeek } from '../src/lib/mealPlan.ts';
+import { computeWeekPlan, getWeekStart, toDateStr, validateWeekPlan, buildEmptyWeek, isUserRecipe } from '../src/lib/mealPlan.ts';
 import { inferMainIngredient, proteinGroupOf } from '../src/lib/dishProtein.ts';
 import { splitIngredients } from '../src/lib/ingredientText.ts';
 import { parseRecipeDocument } from '../src/lib/recipeParse.ts';
@@ -94,6 +94,88 @@ console.log('\n[近两周降权]');
   }
   const avg = overlap / rounds;
   check('下一周平均重复上周的菜少于 3 道', avg < 3, `平均 ${avg.toFixed(1)} 道`);
+}
+
+console.log('\n[自己加的菜]');
+{
+  check('链接收藏算自己的菜', isUserRecipe({ source: 'video', url: 'https://example.com/a', platform: 'youtube' }));
+  check('手打的菜算自己的菜', isUserRecipe({ source: 'manual', manual: true, url: '', platform: 'legacy' }));
+  check('历史菜谱不算自己的菜', !isUserRecipe({ source: 'legacy', url: '', platform: 'legacy' }));
+
+  const ownSpecs = [
+    ['自己的清蒸鱼', 'fish', 'main', 'video'],
+    ['自己的白切鸡', 'chicken', 'main', 'manual'],
+    ['自己的虾仁', 'shellfish', 'main', 'video'],
+    ['自己的豆腐', 'tofu', 'semi', 'manual'],
+    ['自己的菜心', 'leafy', 'veg', 'video'],
+    ['自己的番茄蛋', 'egg', 'semi', 'manual'],
+    ['自己的鲈鱼', 'fish', 'main', 'video'],
+    ['自己的蒸水蛋', 'egg', 'semi', 'manual'],
+    ['自己的西兰花', 'leafy', 'veg', 'video'],
+    ['自己的菌菇', 'mushroom', 'veg', 'manual'],
+    ['自己的鸡翅', 'chicken', 'main', 'video'],
+    ['自己的豆干', 'tofu', 'semi', 'manual'],
+    ['自己的蒸鱼', 'fish', 'main', 'video'],
+    ['自己的炒虾', 'shellfish', 'main', 'manual'],
+    ['自己的鸡腿', 'chicken', 'main', 'video'],
+    ['自己的菠菜', 'leafy', 'veg', 'manual'],
+    ['自己的生菜', 'leafy', 'veg', 'video'],
+    ['自己的豆腐煲', 'tofu', 'semi', 'manual'],
+    ['自己的蒸蛋', 'egg', 'semi', 'video'],
+    ['自己的芥兰', 'leafy', 'veg', 'manual'],
+    ['自己的杏鲍菇', 'mushroom', 'veg', 'video'],
+    ['自己的豆腐汤', 'tofu', 'semi', 'manual'],
+    ['自己的蒸鸡', 'chicken', 'main', 'video'],
+    ['自己的炒蛋', 'egg', 'semi', 'manual'],
+  ];
+  const own = ownSpecs.map(([title, mainIngredient, proteinTier, source], i) => ({
+    id: 9001 + i,
+    title,
+    url: source === 'video' ? `https://example.com/${i}` : '',
+    platform: source === 'video' ? 'youtube' : 'legacy',
+    ingredients: [title],
+    status: 'want',
+    createdAt: i + 1,
+    mainIngredient,
+    proteinTier,
+    tags: [],
+    source,
+    manual: source === 'manual',
+  }));
+  const pool = [...RECIPES, ...own];
+  const ownIds = new Set(own.map((r) => r.id));
+  const rounds = 30;
+  let ownTotal = 0;
+  let bad = '';
+  for (let t = 0; t < rounds; t++) {
+    const { days } = computeWeekPlan({
+      pool,
+      planDays: buildEmptyWeek(WEEK_START).days,
+      perDay: 2,
+      weekStart: WEEK_START,
+    });
+    const result = validateWeekPlan(pool, days, { requireSeafoodMin: true });
+    if (!result.ok && !bad) bad = result.problems[0];
+    ownTotal += days.flatMap((d) => d.recipeIds).filter((id) => ownIds.has(id)).length;
+  }
+  const avg = ownTotal / rounds;
+  check('加入自己的菜后，硬规则仍然成立', !bad, bad);
+  check('典型一周能排进好几道自己的菜', avg >= 3, `平均 ${avg.toFixed(1)} 道`);
+
+  const first = computeWeekPlan({ pool, planDays: buildEmptyWeek(WEEK_START).days, perDay: 2, weekStart: WEEK_START });
+  const date = first.days[1].date;
+  let rerollOwn = 0;
+  for (let t = 0; t < rounds; t++) {
+    const rerolled = computeWeekPlan({
+      pool,
+      planDays: first.days,
+      perDay: 2,
+      onlyDate: date,
+      weekStart: WEEK_START,
+    });
+    rerollOwn += rerolled.days[1].recipeIds.filter((id) => ownIds.has(id)).length;
+  }
+  check('单天换菜也会排到自己的菜', rerollOwn / rounds >= 0.3, `平均 ${(rerollOwn / rounds).toFixed(2)} 道`);
 }
 
 console.log('\n[单天换菜]');
