@@ -20,7 +20,7 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
   const { tasks, setTasks, happy, setHappy, awareness, setAwareness, save, saved } = useTodayData();
   const { items: libraryItems } = useLibrary();
   const { snapshot: wereadSnapshot } = useWereadSnapshot();
-  const { current: quote, next, isFromLibrary, libraryCount } = useQuotes(libraryItems, todayStr, wereadSnapshot);
+  const { current: quote, next, isFromLibrary } = useQuotes(libraryItems, todayStr, wereadSnapshot);
   const { focus, dimensions, updateFocus } = useWeeklyFocus();
   const { data: habitData, habitList, toggleHabit, addHabit, removeHabit, renameHabit, getHabitStreak, getJournalDays, getHabitYearlyCount, getHeatmapData } = useHabits();
   const { records: moneyRecords, getWeeklyData } = useMoney();
@@ -135,15 +135,9 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
                 )}
               </div>
               <button onClick={next} className="btn-sm">
-                <ChevronRight className="w-2.5 h-2.5" />
-                Next
+                换一句
               </button>
             </div>
-            {libraryCount === 0 && (
-              <div className="text-[10px] text-[var(--text-muted)] mb-1">
-                微信读书同步完成后，这里会自动显示你的划线
-              </div>
-            )}
           <div className="relative min-h-[200px] flex flex-col justify-center">
             <div className="absolute top-1 left-3 text-[64px] leading-none text-[var(--accent-light)] z-0 select-none opacity-40" style={{ fontFamily: "'Noto Serif SC', Georgia, serif" }}>
               &ldquo;
@@ -152,10 +146,12 @@ export default function DashboardPage({ onPageChange }: DashboardPageProps) {
               {quote.text}
             </p>
             <div className="relative z-10 mt-4 ml-6 mr-5 pt-3 border-t border-[var(--border)] flex items-center gap-3">
-              <span className="text-[13px] text-[var(--accent)] font-medium">{quote.book}</span>
-              {quote.author && quote.author !== '微信读书' && (
+              {quote.book && (
+                <span className="text-[13px] text-[var(--accent)] font-medium">{quote.book}</span>
+              )}
+              {quote.author && (
                 <>
-                  <span className="w-[3px] h-[3px] rounded-full bg-[var(--text-muted)]" />
+                  {quote.book && <span className="w-[3px] h-[3px] rounded-full bg-[var(--text-muted)]" />}
                   <span className="text-[12px] text-[var(--text-secondary)]">{quote.author}</span>
                 </>
               )}
