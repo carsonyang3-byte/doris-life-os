@@ -53,6 +53,16 @@ function weightedShuffle<T>(items: T[], weightOf: (x: T) => number): T[] {
 
 export const isVegDish = (r: Recipe): boolean => isVegetableDish(r);
 
+/** 她自己加的菜：链接收藏或手打。历史菜谱池不算。 */
+export function isUserRecipe(recipe: Pick<Recipe, 'source' | 'manual' | 'url' | 'platform'>): boolean {
+  if (recipe.source === 'video' || recipe.source === 'manual' || recipe.manual) return true;
+  if ((recipe.url || '').trim()) return true;
+  return !!recipe.platform && recipe.platform !== 'legacy';
+}
+
+/** 自己加的菜比历史菜谱更容易被排到。硬规则和近两周降权仍然先算。 */
+export const USER_RECIPE_WEIGHT = 3;
+
 export function buildEmptyWeek(weekStart: Date): MealPlan {
   const days: MealPlanDay[] = WEEK_LABELS.map((label, i) => {
     const d = new Date(weekStart);
@@ -212,6 +222,7 @@ export function computeWeekPlan(args: {
 
     const weightOf = (r: Recipe): number => {
       let w = 1;
+      if (isUserRecipe(r)) w *= USER_RECIPE_WEIGHT;
       if (r.status === 'want') w *= 2.2;
       if ((r.tags || []).some((tag) => /快手|容易做|孩子爱吃/.test(tag))) w *= 1.4;
       if ((r.cuisine || '').includes('粤')) w *= 1.3;
